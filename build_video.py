@@ -4,6 +4,11 @@
 Assembles the 8 stills (beats 1-8, in order) into a 40-second vertical
 video: each still plays ~5.4 s with a slow Ken Burns zoom/pan, joined by
 0.5 s crossfades, so every sampled still is a frame of a shot that plays.
+The Ken Burns motion alternates per shot — odd shots slow zoom-OUT,
+even shots slow zoom-IN — with the gentle pan alternating left / right,
+so the 8 shots feel dynamic instead of uniform. The video opens with a
+0.8 s fade from black and closes with a 0.8 s fade to black, for a
+cleaner, more postable opening and ending.
 Original ambient audio is synthesised by synth_audio.py (stdlib only)
 and muxed in as AAC.
 
@@ -34,15 +39,18 @@ XFADE = 0.5
 TOTAL_DUR = 8 * SHOT_DUR - 7 * XFADE   # 39.9667 s
 
 # (source PNG in assets/, Ken Burns variant) in beat order 1..8.
+# Motion alternates per shot so the 8 shots feel dynamic, not uniform:
+# odd shots (1, 3, 5, 7) slow zoom-OUT, even shots (2, 4, 6, 8) slow
+# zoom-IN, with the gentle pan alternating left / right each shot.
 SHOTS = [
-    ("media-generation-shot-01-opening-0-62bfcabc-abdb-4dbf-ba5e-9f397edb789f.png", "zin-center"),
-    ("media-generation-shot-02-0-be36c4a9-8a8c-4f4e-ba9d-d7fd22fdede8.png", "zout-pan-r"),
-    ("media-generation-shot-03-sigil-palm-0-755a7d0e-dbaa-40c3-a831-488e2ce85977.png", "zin-pan-down"),
-    ("media-generation-shot-04-0-38c8df77-db31-49ee-96a1-8f0062f6ab76.png", "zout-pan-l"),
-    ("media-generation-shot-05-energy-spiral-0-99055f58-fb10-4feb-bcae-2e63d8657b10.png", "zin-pan-up"),
-    ("media-generation-shot-06-0-bc41efc2-01d4-428c-89ba-33b25fce2792.png", "zout-center"),
-    ("media-generation-shot-07-dawn-cliff-0-3c347c7e-b556-4d71-bbbc-71183767e424.png", "zin-pan-r"),
-    ("media-generation-shot-08-0-09f29c37-9344-4835-bde4-c210d73063da.png", "zin-center-slow"),
+    ("media-generation-shot-01-opening-0-62bfcabc-abdb-4dbf-ba5e-9f397edb789f.png", "zout-pan-l"),
+    ("media-generation-shot-02-0-be36c4a9-8a8c-4f4e-ba9d-d7fd22fdede8.png", "zin-pan-r"),
+    ("media-generation-shot-03-sigil-palm-0-755a7d0e-dbaa-40c3-a831-488e2ce85977.png", "zout-pan-r"),
+    ("media-generation-shot-04-0-38c8df77-db31-49ee-96a1-8f0062f6ab76.png", "zin-pan-l"),
+    ("media-generation-shot-05-energy-spiral-0-99055f58-fb10-4feb-bcae-2e63d8657b10.png", "zout-pan-l"),
+    ("media-generation-shot-06-0-bc41efc2-01d4-428c-89ba-33b25fce2792.png", "zin-pan-r"),
+    ("media-generation-shot-07-dawn-cliff-0-3c347c7e-b556-4d71-bbbc-71183767e424.png", "zout-pan-r"),
+    ("media-generation-shot-08-0-09f29c37-9344-4835-bde4-c210d73063da.png", "zin-pan-l"),
 ]
 
 
@@ -101,6 +109,9 @@ def main():
          "-c:a", "aac", "-b:a", "128k", audio_m4a], "aac encode")
 
     # 3. Video: zoompan segments + xfade chain, one ffmpeg call.
+    # Each shot gets its own zoompan variant from SHOTS: odd shots zoom
+    # out, even shots zoom in, pan alternating left/right, so no two
+    # neighbouring shots move the same way; fades bookend the result.
     cmd = [FFMPEG, "-v", "error", "-y"]
     for jpg in jpgs:
         cmd += ["-i", jpg]
@@ -113,7 +124,8 @@ def main():
         filters.append("[%s][v%d]xfade=transition=fade:duration=%.3f:offset=%.4f[x%d]"
                        % (prev, i, XFADE, offset, i))
         prev = "x%d" % i
-    filters.append("[%s]format=yuv420p[out]" % prev)
+    filters.append("[%s]fade=t=in:st=0:d=0.8,fade=t=out:st=%.4f:d=0.8,format=yuv420p[out]"
+                   % (prev, TOTAL_DUR - 0.8))
     video_nosound = os.path.join(HERE, "video_nosound.mp4")
     run(cmd + ["-filter_complex", ";".join(filters),
                "-map", "[out]", "-c:v", "libx264", "-crf", "20",
