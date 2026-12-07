@@ -1,0 +1,11 @@
+# Keyframe extraction intermediates (never committed)
+still-*.png
+# Build intermediates (local only)
+audio.wav
+audio.m4a
+video_nosound.mp4
+midframe.png
+# Source PNG stills and generation metadata (local only; repo ships the JPEGs)
+assets/*.png
+assets/*.json
+__pycache__/
